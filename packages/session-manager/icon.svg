@@ -1,0 +1,14 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="session-manager-stroke" x1="6" y1="7" x2="28" y2="29" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#41E1AC"/>
+      <stop offset="0.55" stop-color="#658EFF"/>
+      <stop offset="1" stop-color="#4A65E8"/>
+    </linearGradient>
+  </defs>
+  <rect x="5.5" y="7" width="19" height="6" rx="3" stroke="url(#session-manager-stroke)" stroke-width="2"/>
+  <rect x="5.5" y="15" width="17" height="6" rx="3" stroke="url(#session-manager-stroke)" stroke-width="2"/>
+  <rect x="5.5" y="23" width="13" height="6" rx="3" stroke="url(#session-manager-stroke)" stroke-width="2"/>
+  <circle cx="27" cy="18" r="6" fill="#41E1AC"/>
+  <path d="M27 14.8V21.2M23.8 18H30.2" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,59 @@
+# Session manager
+
+Adds five model-callable tools for ordinary sessions:
+
+| Tool | Purpose |
+|---|---|
+| `session_list` | List sessions in the configured scope, with title, activity, running state, archive/pin state, Workspace membership, `limit`, and `offset`. |
+| `workspace_list` | List registered Workspaces in the configured scope with id, title, path, current/tree-root markers, and session member count. |
+| `session_create` | Create a new ordinary session in the caller's current Workspace or in a target Workspace in scope, optionally with a title, an initial prompt, and a wait for the reply. |
+| `session_prompt` | Send a prompt to an existing session in scope and optionally wait for assistant text produced by that prompt. |
+| `session_manage` | Rename, fork, archive, unarchive, pin, unpin, or cancel an active turn. |
+
+## Scope setting
+
+The profile-wide scope is a plugin option. Open **Plugins**, open the **Session manager** bundle, and select the `session-manager` row. The `Workspace Tree` view in the sidebar is independent of this setting; this option controls what the tools may see and operate on.
+
+| Value | Meaning |
+|---|---|
+| `workspace` (default) | The calling session's registered Workspace, plus sessions whose header `cwd` exactly matches the caller directory. |
+| `tree` | The entire registered Workspace tree containing the calling Workspace, including ancestors, siblings, and descendants, plus exact-directory matches. If the caller is outside a registered Workspace, its directory is used as a virtual tree root. |
+| `all` | Every ordinary session visible to this deployment, including sessions outside any registered Workspace. |
+
+The scope is a ceiling: tools accept no scope argument that widens it. `workspace_list` and `session_create` both follow it. `session_create` without `workspace_id` uses the caller's current Workspace, or its directory when the caller is outside a registered Workspace; with `workspace_id` it may target only a registered Workspace in scope. The scope applies to new tool calls and affects every session in the profile.
+
+The existing `session_search`, `session_event_search`, `session_trace`, and event-read tools are separate. They remain limited to the caller's exact directory and do not follow this plugin setting.
+
+## Prompt delivery and management
+
+Prompts go through the Session Controller's normal queue path and are recorded as user-role messages prefixed with `Session <caller session id> sent a message: `. The target model can see which session sent the prompt, but the message source is still a user message. Use `session_create` or `session_prompt` only when the user asks for a separate session or explicitly asks to send work to a session, and avoid automatic cross-session reply loops.
+
+Waiting stops at idle, at a pending approval or question, or at the configured timeout. Results state that the prompt was accepted, distinguish assistant output produced after that prompt from older output, and warn against resending after a timeout or pending-input result. A timeout does not cancel the target. Prompting, cancelling, or archiving the calling session itself is rejected; renaming, forking, pinning, and unpinning it remain allowed. Subagent and side conversations are not operated on. There is no permanent delete; archive hides a session from grouping surfaces.
+
+The built-in `session_send_message` is a separate disabled-by-default capability: it steers an agent-attributed message without waiting or applying this plugin's scope. Do not enable both without deciding which one should handle cross-session messages.
+
+## 中文
+
+该插件为普通会话增加五个模型可用工具：
+
+- `session_list`：按配置范围列出会话，显示标题、活跃时间、运行状态、归档与置顶状态、所属 Workspace，并支持 `limit`、`offset` 分页。
+- `workspace_list`：列出范围内已注册的 Workspace，包含 id、标题、路径、当前与树根标记以及会话成员数量。
+- `session_create`：在调用会话的当前 Workspace 或范围内指定 Workspace 创建会话，可选标题、首条提示，以及等待回复。
+- `session_prompt`：向范围内已有会话发送提示，可选等待该提示产生的助手文本。
+- `session_manage`：重命名、分叉、归档、取消归档、置顶、取消置顶或取消当前运行。
+
+范围是 profile 级插件选项：打开 **插件（Plugins）**，进入 **会话管理（Session manager）** 插件包，选择 `session-manager` 行。侧边栏的“工作区树”视图与该选项互不影响；该选项只决定工具可见和可操作的会话范围。
+
+| 值 | 含义 |
+|---|---|
+| `workspace`（默认） | 调用会话所在的已注册 Workspace，以及会话头 `cwd` 与调用会话目录完全相同的会话。 |
+| `tree` | 包含调用 Workspace 的整棵已注册 Workspace 树，包含父级、兄弟和后代，并兼容精确目录匹配。如果调用会话不在已注册 Workspace 内，则以调用会话目录作为虚拟树根。 |
+| `all` | 当前部署可见的所有普通会话，包括未归入任何已注册 Workspace 的会话。 |
+
+范围是上限，工具不能通过参数放宽。`workspace_list` 和 `session_create` 同样遵循该范围；`session_create` 不带 `workspace_id` 时使用调用会话的当前 Workspace，不在已注册 Workspace 内时使用调用目录；带 `workspace_id` 时只能选择范围内已注册的 Workspace。设置在下一次工具调用时生效，并影响当前 profile 的所有会话。
+
+现有的 `session_search`、`session_event_search`、`session_trace` 和事件读取工具是独立能力，仍只限调用会话的精确目录，不跟随该插件设置。
+
+提示通过 Session Controller 的正常排队路径发送，记录为带 `Session <调用会话 id> sent a message: ` 前缀的 user 消息。目标模型能看到发送会话 id，但消息来源仍是 user 消息。仅在用户要求创建独立会话或明确要求向某会话发送工作时使用，并避免跨会话自动循环回复。等待会在空闲、遇到审批/提问或超时时返回；结果会说明提示已被接受、区分该提示之后产生的助手文本与更早输出，并在超时或等待输入时提醒不要重复发送。超时不会取消目标会话。对当前会话本身进行提示、取消或归档会被拒绝，但允许重命名、分叉、置顶或取消置顶当前会话。不支持操作子代理或侧边会话。没有永久删除，归档会从分组视图中隐藏会话。
+
+内置的 `session_send_message` 是另一个默认关闭的能力：它投递带代理来源的消息，不等待，也不应用本插件的范围。不要在没有确定跨会话消息归属的情况下同时启用两者。

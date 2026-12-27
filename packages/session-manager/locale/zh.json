@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "会话管理",
+    "description": "添加通过“插件（Plugins）→ 会话管理（Session manager）”中的 session-manager 行配置访问范围的会话工具：当前 Workspace、包含它的整棵 Workspace 树，或全部 Workspace。列表、提示和管理遵循该范围；workspace_list 和 session_create 可以选择范围内的 Workspace。默认范围为当前 Workspace。列表显示当前与置顶状态，并可按需包含已归档会话。提示以带发送会话 ID 前缀的 user 消息投递，会等待助手输出并报告审批或输入需求；仅用于用户明确请求，并应避免跨会话循环回复。对当前会话或已归档会话的提示，以及对当前会话的取消或归档会被拒绝。不支持操作子代理会话或侧边会话。现有的 session_search 工具仍只搜索调用会话的精确目录。"
+  }
+}

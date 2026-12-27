@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session manager",
+    "description": "Adds session tools whose access scope is configurable by selecting the session-manager row in Plugins → Session manager: the current Workspace, the entire Workspace tree containing it, or all Workspaces. Listing, prompting, and management follow that scope; workspace_list and session_create can target a Workspace in scope. The default is the current Workspace. Lists show current and pinned state and can include archived sessions. Prompts are user-role messages prefixed with the sender session id, wait for assistant output, and report approval or input needs; use only for explicit user requests and avoid cross-session reply loops. Prompting the calling or an archived session, and cancelling or archiving the calling session, are rejected. Subagent and side conversations are not operated on. The existing session_search tools remain limited to the caller's exact directory."
+  }
+}
