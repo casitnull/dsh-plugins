@@ -5,7 +5,7 @@ A small monorepo for personal DeepSeek Harness (DSH) plugins. The repository roo
 ## Layout
 
 - `index.json` — DSH plugin index in format 1. DSH reads this repository as a Git index source.
-- `packages/session-manager` — the Session manager plugin (`@local/dsh-session-manager`, 0.2.0).
+- `packages/session-manager` — the Session manager plugin (`@local/dsh-session-manager`, 0.2.1).
 - Each package keeps its own `package.json`, `cordis.patch.yml`, Host/Client code, locales, icon, and README.
 
 ## Add this repository as an index source

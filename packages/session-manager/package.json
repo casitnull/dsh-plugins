@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-session-manager",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "Configurable-scope session listing, creation, prompting, and management tools.",
@@ -19,11 +19,11 @@
     "icon.svg"
   ],
   "engines": {
-    "dsh": "^0.3.0-rc.4"
+    "dsh": "^0.3.0-alpha.1"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-tools": "^0.3.0-rc.4",
-    "@deepseek-ai/schemastery": "^3.20.1"
+    "@deepseek-ai/dsh-tools": "^0.3.0-alpha.1",
+    "@deepseek-ai/schemastery": "^3.20.0-alpha.4"
   },
   "dsh": {
     "bundle": {

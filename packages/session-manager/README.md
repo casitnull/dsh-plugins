@@ -1,5 +1,7 @@
 # Session manager
 
+Compatibility: DSH 0.3.0-alpha.1 through 0.3.x (`engines.dsh: ^0.3.0-alpha.1`). The Host and Client APIs this plugin uses were checked against 0.3.0-alpha.1, 0.3.0-rc.1, and 0.3.0-rc.4; runtime verification is on 0.3.0-rc.4.
+
 Adds five model-callable tools for ordinary sessions:
 
 | Tool | Purpose |
@@ -33,6 +35,8 @@ Waiting stops at idle, at a pending approval or question, or at the configured t
 The built-in `session_send_message` is a separate disabled-by-default capability: it steers an agent-attributed message without waiting or applying this plugin's scope. Do not enable both without deciding which one should handle cross-session messages.
 
 ## 中文
+
+兼容范围：DSH 0.3.0-alpha.1 到 0.3.x（`engines.dsh: ^0.3.0-alpha.1`）。所用 Host/Client API 已对照 0.3.0-alpha.1、0.3.0-rc.1 与 0.3.0-rc.4 的发布包检查；运行时验证基于 0.3.0-rc.4。
 
 该插件为普通会话增加五个模型可用工具：
 
