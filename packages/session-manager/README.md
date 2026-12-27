@@ -19,13 +19,13 @@ The profile-wide scope is a plugin option. Open **Plugins**, open the **Session 
 
 | Value | Meaning |
 |---|---|
-| `workspace` (default) | The Workspace accounting the calling Session, or the Workspace starting at its directory when the Session is ungrouped, plus sessions whose header `cwd` exactly matches the caller directory. |
-| `tree` | The entire registered Workspace tree containing the resolved current Workspace, nested by main directories, including ancestors, siblings, and descendants, plus exact-directory matches. If no Workspace resolves, the caller directory is used as a virtual tree root. |
+| `workspace` (default) | Sessions and Workspaces of the Workspace accounting the calling Session. A calling Session no Workspace accounts is ungrouped and sees nothing in this mode. |
+| `tree` | The entire registered Workspace tree containing the current Workspace, nested by main directories, including ancestors, siblings, and descendants. An ungrouped calling Session sees nothing in this mode. |
 | `all` | Every ordinary session visible to this deployment, including sessions outside any registered Workspace. |
 
-The session scope is a ceiling: session tools accept no scope argument that widens it. `workspace_list` and `session_create` both follow it. The current Workspace resolves from Session membership first, then from the Workspace starting at the caller directory. `session_create` without `workspace_id` uses that Workspace when resolved, otherwise the caller directory; with `workspace_id` it may target only a registered Workspace in scope.
+The session scope is a ceiling: session tools accept no scope argument that widens it. `workspace_list` and `session_create` both follow it. The current Workspace is the one accounting the calling Session through explicit Session membership; directory paths never stand in for membership. `session_create` without `workspace_id` uses that Workspace, otherwise the caller directory; with `workspace_id` it may target only a registered Workspace in scope.
 
-`workspace_create` is separate from the session scope. It requires the caller to resolve to a registered Workspace, accepts a Workspace-relative path beneath that Workspace's main directory, refuses absolute paths, `..` segments, and symlink escapes, and then creates and registers the directory. The new Workspace joins the current Workspace tree.
+`workspace_create` is separate from the session scope. It requires the Workspace accounting the caller to be registered, accepts a Workspace-relative path beneath that Workspace's main directory, refuses absolute paths, `..` segments, and symlink escapes, and then creates and registers the directory. The new Workspace joins the current Workspace tree.
 
 The existing `session_search`, `session_event_search`, `session_trace`, and event-read tools are separate. They remain limited to the caller's exact directory and do not follow this plugin setting.
 
@@ -54,13 +54,13 @@ The built-in `session_send_message` is a separate disabled-by-default capability
 
 | 值 | 含义 |
 |---|---|
-| `workspace`（默认） | 计入调用会话的 Workspace；如果调用会话未归入 Workspace，则使用从调用目录启动的 Workspace，并包含会话头 `cwd` 与调用会话目录完全相同的会话。 |
-| `tree` | 包含解析后的当前 Workspace 的整棵已注册 Workspace 树，按主目录嵌套，包含父级、兄弟和后代，并兼容精确目录匹配。如果无法解析 Workspace，则以调用目录作为虚拟树根。 |
+| `workspace`（默认） | 计入调用会话的 Workspace 的会话与 Workspace。没有任何 Workspace 计入调用会话时，调用会话处于未归组状态，此模式下看不到任何内容。 |
+| `tree` | 包含当前 Workspace 的整棵已注册 Workspace 树，按主目录嵌套，包含父级、兄弟和后代。调用会话未归组时，此模式下看不到任何内容。 |
 | `all` | 当前部署可见的所有普通会话，包括未归入任何已注册 Workspace 的会话。 |
 
-会话范围是上限，会话工具不能通过参数放宽。`workspace_list` 和 `session_create` 同样遵循该范围；当前 Workspace 先按会话成员关系解析，再按从调用目录启动的 Workspace 解析。`session_create` 不带 `workspace_id` 时，解析到 Workspace 就使用它，否则使用调用目录；带 `workspace_id` 时只能选择范围内已注册的 Workspace。
+会话范围是上限，会话工具不能通过参数放宽。`workspace_list` 和 `session_create` 同样遵循该范围；当前 Workspace 是显式会话成员关系所属的 Workspace，目录路径不能替代成员关系。`session_create` 不带 `workspace_id` 时使用该 Workspace，否则使用调用目录；带 `workspace_id` 时只能选择范围内已注册的 Workspace。
 
-`workspace_create` 独立于会话范围。它要求调用会话解析到一个已注册 Workspace，接受该 Workspace 主目录下的 Workspace 相对路径，拒绝绝对路径、`..` 段和符号链接逃逸，然后创建并注册目录。新的 Workspace 会加入当前 Workspace 树。
+`workspace_create` 独立于会话范围。它要求调用会话属于某个已注册 Workspace，接受该 Workspace 主目录下的 Workspace 相对路径，拒绝绝对路径、`..` 段和符号链接逃逸，然后创建并注册目录。新的 Workspace 会加入当前 Workspace 树。
 
 现有的 `session_search`、`session_event_search`、`session_trace` 和事件读取工具是独立能力，仍只限调用会话的精确目录，不跟随该插件设置。
 
