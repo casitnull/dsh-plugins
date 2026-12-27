@@ -27,6 +27,19 @@
       },
       "versions": [
         {
+          "version": "0.2.1",
+          "publishTimestamp": 1798346305,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/casitnull/dsh-plugins",
+            "commit": "ebb9cc71fe9483b09add5355981f879ae0ef7d3f",
+            "path": "packages/session-manager"
+          },
+          "engines": {
+            "dsh": "^0.3.0-alpha.1"
+          }
+        },
+        {
           "version": "0.2.0",
           "publishTimestamp": 1798345758,
           "source": {
