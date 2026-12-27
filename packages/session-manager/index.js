@@ -71,45 +71,56 @@ function isSameOrDescendant(root, candidate) {
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
 }
 
+/** Main directory of a Workspace in both the DSH 0.3 and 0.4 Workspace models. */
+function workspaceMainDirectory(ctx, workspace) {
+  if (workspace.defaultEnvironmentId !== undefined) {
+    return ctx.workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)
+  }
+  if (workspace.path !== undefined) return workspace.path
+  throw new Error(`Workspace "${workspace.id}" exposes neither a default environment nor a path`)
+}
+
 /** @returns the registered Workspace at the top of the tree containing `current`. */
-function findWorkspaceTreeRoot(workspaces, current) {
+function findWorkspaceTreeRoot(workspaces, current, directories) {
   let root = current
+  const currentDirectory = directories.get(current.id)
   for (const workspace of workspaces) {
-    if (!isSameOrDescendant(workspace.path, current.path)) continue
-    if (workspace.path.length < root.path.length) root = workspace
+    const directory = directories.get(workspace.id)
+    if (directory === undefined || !isSameOrDescendant(directory, currentDirectory)) continue
+    if (directory.length < directories.get(root.id).length) root = workspace
   }
   return root
 }
 
-function isMissingPathError(error) {
-  const code = error !== null && typeof error === 'object' ? error.code : undefined
-  return code === 'ENOENT' || code === 'ENOTDIR'
-}
-
 /**
- * Resolve the configured session scope for one caller directory.
+ * Resolve the configured session scope for one caller.
  *
- * Workspace membership follows registered Workspace paths. A session also
- * matches when its header directory is exactly the caller directory, which
- * keeps session_search results addressable. A caller outside a registered
- * Workspace uses its directory as a virtual tree root for tree mode.
+ * The current Workspace is the one accounting the caller Session, or the
+ * Workspace starting at the caller directory when the Session is ungrouped.
+ * A session also matches when its header directory is exactly the caller
+ * directory, which keeps session_search results addressable. Without either
+ * Workspace, tree mode uses the caller directory as a virtual root.
  */
-async function resolveScope(ctx, cwd, mode) {
-  let current
-  try {
-    current = await ctx.workspaceRegistry.resolveByPath(cwd)
-  } catch (error) {
-    // A missing directory cannot name a registered Workspace. Other registry
-    // failures are real errors and must not silently narrow the workspace.
-    if (!isMissingPathError(error)) throw error
-  }
-
+async function resolveScope(ctx, cwd, mode, callerId) {
   const allWorkspaces = ctx.workspaceRegistry.list()
   const workspaceById = new Map(allWorkspaces.map(workspace => [workspace.id, workspace]))
+  const mainDirectoryById = new Map()
+  for (const workspace of allWorkspaces) {
+    mainDirectoryById.set(workspace.id, workspaceMainDirectory(ctx, workspace))
+  }
   const workspaceBySessionId = new Map()
   for (const workspace of allWorkspaces) {
     for (const sessionId of workspace.sessionIds) {
       workspaceBySessionId.set(sessionId, workspace)
+    }
+  }
+  let current = workspaceBySessionId.get(callerId)
+  if (current === undefined) {
+    try {
+      current = await ctx.workspaceRegistry.resolveByPath(cwd)
+    } catch (error) {
+      const code = error !== null && typeof error === 'object' ? error.code : undefined
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') throw error
     }
   }
 
@@ -119,13 +130,16 @@ async function resolveScope(ctx, cwd, mode) {
     allowedWorkspaces = allWorkspaces
   } else if (mode === 'tree') {
     if (current !== undefined) {
-      treeRoot = findWorkspaceTreeRoot(allWorkspaces, current)
+      treeRoot = findWorkspaceTreeRoot(allWorkspaces, current, mainDirectoryById)
+      const rootDirectory = mainDirectoryById.get(treeRoot.id)
       allowedWorkspaces = allWorkspaces.filter(workspace => (
-        isSameOrDescendant(treeRoot.path, workspace.path)
+        isSameOrDescendant(rootDirectory, mainDirectoryById.get(workspace.id))
       ))
     } else {
       treeRoot = { path: cwd, title: cwd, virtual: true }
-      allowedWorkspaces = allWorkspaces.filter(workspace => isSameOrDescendant(cwd, workspace.path))
+      allowedWorkspaces = allWorkspaces.filter(workspace => (
+        isSameOrDescendant(cwd, mainDirectoryById.get(workspace.id))
+      ))
     }
   } else {
     allowedWorkspaces = current === undefined ? [] : [current]
@@ -141,7 +155,9 @@ async function resolveScope(ctx, cwd, mode) {
     mode,
     callerCwd: cwd,
     current,
+    currentMainDirectory: current === undefined ? undefined : mainDirectoryById.get(current.id),
     allWorkspaces,
+    mainDirectoryById,
     workspaceById,
     workspaceBySessionId,
     allowedWorkspaces,
@@ -178,10 +194,14 @@ function formatScope(scope) {
     if (root.virtual === true) {
       return `${scopeModeLabel(scope.mode)} — under ${root.path} (${workspaceCountLabel(scope.allowedWorkspaces.length)}; caller is not in a registered Workspace)`
     }
-    return `${scopeModeLabel(scope.mode)} — rooted at "${root.title}" (${root.id}) at ${root.path} (${workspaceCountLabel(scope.allowedWorkspaces.length)})`
+    const rootDirectory = scope.mainDirectoryById.get(root.id)
+    return `${scopeModeLabel(scope.mode)} — rooted at "${root.title}" (${root.id}) at ${rootDirectory} (${workspaceCountLabel(scope.allowedWorkspaces.length)})`
   }
   if (scope.current !== undefined) {
-    return `${scopeModeLabel(scope.mode)} — "${scope.current.title}" (${scope.current.id}) at ${scope.current.path}`
+    return `${scopeModeLabel(scope.mode)} — "${scope.current.title}" (${scope.current.id}) at ${scope.currentMainDirectory}`
+  }
+  if (scope.mode === 'workspace') {
+    return `current directory — ${scope.callerCwd} (no Workspace accounts this session)`
   }
   return `${scopeModeLabel(scope.mode)} — current directory ${scope.callerCwd}`
 }
@@ -375,7 +395,7 @@ function formatSessionList(scope, rows, callerId, page) {
   const lines = [
     `Session scope: ${formatScope(scope)}`,
   ]
-  if (scope.current !== undefined && scope.callerCwd !== scope.current.path) {
+  if (scope.current !== undefined && scope.callerCwd !== scope.currentMainDirectory) {
     lines.push(`Caller directory: ${scope.callerCwd}`)
   }
   lines.push(`Sessions in scope: ${page.total}`)
@@ -451,7 +471,7 @@ function formatWorkspaceList(scope, rows, page) {
     ].filter((value) => value !== undefined)
     const suffix = labels.length === 0 ? '' : ` [${labels.join(', ')}]`
     lines.push(`${page.offset + index + 1}. ${workspace.id} — ${workspace.title}${suffix}`)
-    lines.push(`   Path: ${workspace.path}`)
+    lines.push(`   Main directory: ${scope.mainDirectoryById.get(workspace.id)}`)
     lines.push(`   Session members: ${workspace.sessionIds.length}`)
   }
 
@@ -609,7 +629,7 @@ export function apply(ctx, config) {
     }),
     async execute(args, exec) {
       const { caller, cwd } = requireCaller(exec, 'session_list')
-      const scope = await resolveScope(ctx, cwd, currentMode())
+      const scope = await resolveScope(ctx, cwd, currentMode(), caller.id)
       const limit = parseLimit(args.limit)
       const offset = parseOffset(args.offset)
       const includeArchived = args.include_archived === true
@@ -642,7 +662,7 @@ export function apply(ctx, config) {
   ctx.tools.register(defineTool({
     name: 'workspace_list',
     host: 'independent',
-    description: 'List registered Workspaces in the configured session scope with their ids, titles, paths, current/tree-root markers, and session member counts. Use an id as session_create\'s workspace_id.',
+    description: 'List registered Workspaces in the configured session scope with their ids, titles, main directories, current/tree-root markers, and session member counts. Use an id as session_create\'s workspace_id.',
     parameters: {
       limit: {
         type: 'integer',
@@ -661,8 +681,8 @@ export function apply(ctx, config) {
       title: 'List workspaces',
     }),
     async execute(args, exec) {
-      const { cwd } = requireCaller(exec, 'workspace_list')
-      const scope = await resolveScope(ctx, cwd, currentMode())
+      const { caller, cwd } = requireCaller(exec, 'workspace_list')
+      const scope = await resolveScope(ctx, cwd, currentMode(), caller.id)
       const limit = parseLimit(args.limit)
       const offset = parseOffset(args.offset)
       const total = scope.allowedWorkspaces.length
@@ -679,12 +699,12 @@ export function apply(ctx, config) {
   ctx.tools.register(defineTool({
     name: 'workspace_create',
     host: 'independent',
-    description: 'Create or register a Workspace for a directory beneath the caller\'s current registered Workspace. Missing directories are created recursively. path is relative to the current Workspace, must not be absolute or contain "..", and the resolved directory must remain inside it. The new Workspace joins the current Workspace tree. Returns the Workspace id, title, and path. Use only when the user asks to create a new Workspace.',
+    description: 'Create or register a Workspace for a directory beneath the main directory of the caller\'s current Workspace. Missing directories are created recursively. path is relative to that main directory, must not be absolute or contain "..", and the resolved directory must remain inside it. The new Workspace joins the current Workspace tree. Returns the Workspace id, title, and main directory. Use only when the user asks to create a new Workspace.',
     parameters: {
       path: {
         type: 'string',
         required: true,
-        description: 'Workspace-relative directory path beneath the current Workspace, for example packages/foo. Must not be absolute or contain "..".',
+        description: 'Directory path relative to the current Workspace\'s main directory, for example packages/foo. Must not be absolute or contain "..".',
       },
       title: {
         type: 'string',
@@ -699,27 +719,29 @@ export function apply(ctx, config) {
       rawInput: args.path,
     }),
     async execute(args, exec) {
-      const { cwd } = requireCaller(exec, 'workspace_create')
-      const scope = await resolveScope(ctx, cwd, currentMode())
-      if (scope.current === undefined) {
+      const { caller, cwd } = requireCaller(exec, 'workspace_create')
+      const scope = await resolveScope(ctx, cwd, currentMode(), caller.id)
+      if (scope.current === undefined || scope.currentMainDirectory === undefined) {
         throw new Error('workspace_create requires the calling session to be in a registered Workspace')
       }
       const title = requireText(args.title, 'title')
       const segments = childPathSegments(args.path)
-      const canonicalPath = await ensureChildDirectory(scope.current.path, segments)
-      const existing = ctx.workspaceRegistry.list().find(workspace => workspace.path === canonicalPath)
+      const canonicalPath = await ensureChildDirectory(scope.currentMainDirectory, segments)
+      const existing = ctx.workspaceRegistry.list().find(workspace => (
+        workspaceMainDirectory(ctx, workspace) === canonicalPath
+      ))
       if (existing !== undefined) {
-        return `Workspace "${existing.title}" (${existing.id}) already exists at ${existing.path}; title left unchanged.`
+        return `Workspace "${existing.title}" (${existing.id}) already exists at ${canonicalPath}; title left unchanged.`
       }
       const workspace = await ctx.workspaceRegistry.create(canonicalPath, title)
-      return `Created child Workspace "${workspace.title}" (${workspace.id}) at ${workspace.path} under "${scope.current.title}" (${scope.current.id}).`
+      return `Created child Workspace "${workspace.title}" (${workspace.id}) at ${workspaceMainDirectory(ctx, workspace)} under "${scope.current.title}" (${scope.current.id}).`
     },
   }))
 
   ctx.tools.register(defineTool({
     name: 'session_create',
     host: 'independent',
-    description: 'Create a new independent ordinary session. Without workspace_id it uses the caller\'s current Workspace, or its directory when the caller is outside a registered Workspace; workspace_id must name a registered Workspace in the configured session scope. Optionally set a title, send an initial prompt, and wait for the assistant reply. The new session inherits the calling session\'s preset when one is recorded. The target sees the prompt as a user message prefixed with its sender session id. Returns the new session id. Use workspace_list to discover Workspace ids. Use only when the user asks to start a separate session or when work is explicitly meant to run in an independent conversation.',
+    description: 'Create a new independent ordinary session. Without workspace_id it uses the resolved current Workspace, otherwise the caller directory; workspace_id must name a registered Workspace in the configured session scope. Optionally set a title, send an initial prompt, and wait for the assistant reply. The new session inherits the calling session\'s preset when one is recorded. The target sees the prompt as a user message prefixed with its sender session id. Returns the new session id. Use workspace_list to discover Workspace ids. Use only when the user asks to start a separate session or when work is explicitly meant to run in an independent conversation.',
     parameters: {
       workspace_id: {
         type: 'string',
@@ -759,7 +781,7 @@ export function apply(ctx, config) {
       const wait = args.wait ?? true
       const shouldWait = prompt !== undefined && wait
       const timeoutMs = shouldWait ? parseTimeout(args.timeout_ms) : DEFAULT_WAIT_TIMEOUT_MS
-      const scope = await resolveScope(ctx, cwd, currentMode())
+      const scope = await resolveScope(ctx, cwd, currentMode(), caller.id)
       const signal = exec.signal
 
       let targetWorkspace = scope.current
@@ -795,7 +817,7 @@ export function apply(ctx, config) {
 
       const destination = targetWorkspace === undefined
         ? `directory ${cwd}`
-        : `Workspace "${targetWorkspace.title}" (${targetWorkspace.id}) at ${targetWorkspace.path}`
+        : `Workspace "${targetWorkspace.title}" (${targetWorkspace.id}) at ${scope.mainDirectoryById.get(targetWorkspace.id)}`
       const lines = [`Created session ${sessionId} in ${destination}.`]
       if (title !== undefined) lines.push(`Title: ${title}`)
       if (prompt === undefined) return lines.join('\n')
@@ -879,7 +901,7 @@ export function apply(ctx, config) {
       const prompt = requireText(args.prompt, 'prompt')
       const wait = args.wait ?? true
       const timeoutMs = wait ? parseTimeout(args.timeout_ms) : DEFAULT_WAIT_TIMEOUT_MS
-      const scope = await resolveScope(ctx, cwd, currentMode())
+      const scope = await resolveScope(ctx, cwd, currentMode(), caller.id)
       const signal = exec.signal
       const requestId = promptRequestId(exec, caller.id)
 
@@ -952,7 +974,7 @@ export function apply(ctx, config) {
     async execute(args, exec) {
       const { caller, cwd } = requireCaller(exec, 'session_manage')
       const title = requireText(args.title, 'title')
-      const scope = await resolveScope(ctx, cwd, currentMode())
+      const scope = await resolveScope(ctx, cwd, currentMode(), caller.id)
       const signal = exec.signal
       const destructive = args.action === 'archive' || args.action === 'cancel'
 
