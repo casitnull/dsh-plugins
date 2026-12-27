@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-session-manager",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "description": "Configurable-scope session tools plus child-Workspace creation.",
@@ -19,11 +19,11 @@
     "icon.svg"
   ],
   "engines": {
-    "dsh": "^0.3.0-alpha.1 || ^0.4.0-alpha.1"
+    "dsh": "^0.4.0-alpha.1"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-tools": "^0.3.0-alpha.1 || ^0.4.0-alpha.1",
-    "@deepseek-ai/schemastery": "^3.20.0-alpha.4"
+    "@deepseek-ai/dsh-tools": "^0.4.0-alpha.1",
+    "@deepseek-ai/schemastery": "^3.20.2-alpha.3"
   },
   "dsh": {
     "bundle": {

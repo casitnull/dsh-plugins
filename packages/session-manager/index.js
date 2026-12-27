@@ -71,13 +71,9 @@ function isSameOrDescendant(root, candidate) {
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
 }
 
-/** Main directory of a Workspace in both the DSH 0.3 and 0.4 Workspace models. */
+/** Main directory of a DSH 0.4 Workspace's default environment. */
 function workspaceMainDirectory(ctx, workspace) {
-  if (workspace.defaultEnvironmentId !== undefined) {
-    return ctx.workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)
-  }
-  if (workspace.path !== undefined) return workspace.path
-  throw new Error(`Workspace "${workspace.id}" exposes neither a default environment nor a path`)
+  return ctx.workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)
 }
 
 /** @returns the registered Workspace at the top of the tree containing `current`. */

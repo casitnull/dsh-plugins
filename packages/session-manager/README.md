@@ -1,6 +1,6 @@
 # Session manager
 
-Compatibility: DSH 0.3.0-alpha.1 through 0.3.x and 0.4.0-alpha.1 through 0.4.x (`engines.dsh: ^0.3.0-alpha.1 || ^0.4.0-alpha.1`). Both the 0.3 single-directory Workspace model and the 0.4 environment/main-directory model are handled. The Host and Client APIs this plugin uses were checked against 0.3.0-alpha.1, 0.3.0-rc.1, 0.3.0-rc.4, and 0.4.0-rc.1; runtime verification was on 0.3.0-rc.4 before this migration and on 0.4.0-rc.1 after it.
+Compatibility: DSH 0.4.0-alpha.1 through 0.4.x (`engines.dsh: ^0.4.0-alpha.1`). The Host and Client APIs this plugin uses were checked against 0.4.0-alpha.1 and 0.4.0-rc.1; runtime verification is on 0.4.0-rc.1.
 
 Adds six model-callable tools for ordinary sessions and child Workspaces:
 
@@ -39,7 +39,7 @@ The built-in `session_send_message` is a separate disabled-by-default capability
 
 ## 中文
 
-兼容范围：DSH 0.3.0-alpha.1 到 0.3.x，以及 0.4.0-alpha.1 到 0.4.x（`engines.dsh: ^0.3.0-alpha.1 || ^0.4.0-alpha.1`）。同时兼容 0.3 的单目录 Workspace 模型和 0.4 的 environment/主目录模型。所用 Host/Client API 已对照 0.3.0-alpha.1、0.3.0-rc.1、0.3.0-rc.4 与 0.4.0-rc.1 的发布包检查；迁移前已在 0.3.0-rc.4 上完成运行时验证，迁移后已在 0.4.0-rc.1 上完成运行时验证。
+兼容范围：DSH 0.4.0-alpha.1 到 0.4.x（`engines.dsh: ^0.4.0-alpha.1`）。所用 Host/Client API 已对照 0.4.0-alpha.1 与 0.4.0-rc.1 的发布包检查；运行时验证基于 0.4.0-rc.1。
 
 该插件为普通会话和子 Workspace 增加六个模型可用工具：
 
