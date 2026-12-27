@@ -2,12 +2,13 @@
 
 Compatibility: DSH 0.3.0-alpha.1 through 0.3.x (`engines.dsh: ^0.3.0-alpha.1`). The Host and Client APIs this plugin uses were checked against 0.3.0-alpha.1, 0.3.0-rc.1, and 0.3.0-rc.4; runtime verification is on 0.3.0-rc.4.
 
-Adds five model-callable tools for ordinary sessions:
+Adds six model-callable tools for ordinary sessions and child Workspaces:
 
 | Tool | Purpose |
 |---|---|
 | `session_list` | List sessions in the configured scope, with title, activity, running state, archive/pin state, Workspace membership, `limit`, and `offset`. |
 | `workspace_list` | List registered Workspaces in the configured scope with id, title, path, current/tree-root markers, and session member count. |
+| `workspace_create` | Create or register a child Workspace from a directory beneath the caller's current registered Workspace, creating missing directories recursively. |
 | `session_create` | Create a new ordinary session in the caller's current Workspace or in a target Workspace in scope, optionally with a title, an initial prompt, and a wait for the reply. |
 | `session_prompt` | Send a prompt to an existing session in scope and optionally wait for assistant text produced by that prompt. |
 | `session_manage` | Rename, fork, archive, unarchive, pin, unpin, or cancel an active turn. |
@@ -22,7 +23,9 @@ The profile-wide scope is a plugin option. Open **Plugins**, open the **Session 
 | `tree` | The entire registered Workspace tree containing the calling Workspace, including ancestors, siblings, and descendants, plus exact-directory matches. If the caller is outside a registered Workspace, its directory is used as a virtual tree root. |
 | `all` | Every ordinary session visible to this deployment, including sessions outside any registered Workspace. |
 
-The scope is a ceiling: tools accept no scope argument that widens it. `workspace_list` and `session_create` both follow it. `session_create` without `workspace_id` uses the caller's current Workspace, or its directory when the caller is outside a registered Workspace; with `workspace_id` it may target only a registered Workspace in scope. The scope applies to new tool calls and affects every session in the profile.
+The session scope is a ceiling: session tools accept no scope argument that widens it. `workspace_list` and `session_create` both follow it. `session_create` without `workspace_id` uses the caller's current Workspace, or its directory when the caller is outside a registered Workspace; with `workspace_id` it may target only a registered Workspace in scope.
+
+`workspace_create` is separate from the session scope. It requires the caller to be in a registered Workspace, accepts a Workspace-relative path beneath that directory, refuses absolute paths, `..` segments, and symlink escapes, and then creates and registers the directory. The new Workspace joins the current Workspace tree.
 
 The existing `session_search`, `session_event_search`, `session_trace`, and event-read tools are separate. They remain limited to the caller's exact directory and do not follow this plugin setting.
 
@@ -38,10 +41,11 @@ The built-in `session_send_message` is a separate disabled-by-default capability
 
 兼容范围：DSH 0.3.0-alpha.1 到 0.3.x（`engines.dsh: ^0.3.0-alpha.1`）。所用 Host/Client API 已对照 0.3.0-alpha.1、0.3.0-rc.1 与 0.3.0-rc.4 的发布包检查；运行时验证基于 0.3.0-rc.4。
 
-该插件为普通会话增加五个模型可用工具：
+该插件为普通会话和子 Workspace 增加六个模型可用工具：
 
 - `session_list`：按配置范围列出会话，显示标题、活跃时间、运行状态、归档与置顶状态、所属 Workspace，并支持 `limit`、`offset` 分页。
 - `workspace_list`：列出范围内已注册的 Workspace，包含 id、标题、路径、当前与树根标记以及会话成员数量。
+- `workspace_create`：从调用会话当前已注册 Workspace 下的目录创建或注册子 Workspace，并递归创建缺失目录。
 - `session_create`：在调用会话的当前 Workspace 或范围内指定 Workspace 创建会话，可选标题、首条提示，以及等待回复。
 - `session_prompt`：向范围内已有会话发送提示，可选等待该提示产生的助手文本。
 - `session_manage`：重命名、分叉、归档、取消归档、置顶、取消置顶或取消当前运行。
@@ -54,7 +58,9 @@ The built-in `session_send_message` is a separate disabled-by-default capability
 | `tree` | 包含调用 Workspace 的整棵已注册 Workspace 树，包含父级、兄弟和后代，并兼容精确目录匹配。如果调用会话不在已注册 Workspace 内，则以调用会话目录作为虚拟树根。 |
 | `all` | 当前部署可见的所有普通会话，包括未归入任何已注册 Workspace 的会话。 |
 
-范围是上限，工具不能通过参数放宽。`workspace_list` 和 `session_create` 同样遵循该范围；`session_create` 不带 `workspace_id` 时使用调用会话的当前 Workspace，不在已注册 Workspace 内时使用调用目录；带 `workspace_id` 时只能选择范围内已注册的 Workspace。设置在下一次工具调用时生效，并影响当前 profile 的所有会话。
+会话范围是上限，会话工具不能通过参数放宽。`workspace_list` 和 `session_create` 同样遵循该范围；`session_create` 不带 `workspace_id` 时使用调用会话的当前 Workspace，不在已注册 Workspace 内时使用调用目录；带 `workspace_id` 时只能选择范围内已注册的 Workspace。
+
+`workspace_create` 独立于会话范围。它要求调用会话位于已注册 Workspace 中，接受该目录下的 Workspace 相对路径，拒绝绝对路径、`..` 段和符号链接逃逸，然后创建并注册目录。新的 Workspace 会加入当前 Workspace 树。
 
 现有的 `session_search`、`session_event_search`、`session_trace` 和事件读取工具是独立能力，仍只限调用会话的精确目录，不跟随该插件设置。
 

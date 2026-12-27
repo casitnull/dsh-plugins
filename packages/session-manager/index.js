@@ -4,7 +4,8 @@
  * @module @local/dsh-session-manager
  */
 
-import { isAbsolute, relative, sep } from 'node:path'
+import { lstat, mkdir, realpath, stat } from 'node:fs/promises'
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import z from '@deepseek-ai/schemastery'
 import {
   defineTool,
@@ -183,6 +184,72 @@ function formatScope(scope) {
     return `${scopeModeLabel(scope.mode)} — "${scope.current.title}" (${scope.current.id}) at ${scope.current.path}`
   }
   return `${scopeModeLabel(scope.mode)} — current directory ${scope.callerCwd}`
+}
+
+/** Split a Workspace-relative creation path into safe path segments. */
+function childPathSegments(value) {
+  if (value.trim().length === 0) {
+    throw new ToolArgsError(['path must name a directory beneath the current Workspace'])
+  }
+  const normalized = value.replaceAll('\\', '/')
+  if (isAbsolute(value) || normalized.startsWith('/') || /^[A-Za-z]:/.test(normalized)) {
+    throw new ToolArgsError(['path must be relative to the current Workspace'])
+  }
+  const segments = normalized
+    .split('/')
+    .filter(segment => segment.length > 0 && segment !== '.')
+  if (segments.length === 0 || segments.includes('..')) {
+    throw new ToolArgsError(['path must name a directory beneath the current Workspace without ".." segments'])
+  }
+  return segments
+}
+
+/**
+ * Create missing directories below `root`, refusing a symlink or lexical path
+ * that escapes it. The returned path is canonical.
+ */
+async function ensureChildDirectory(root, segments) {
+  const candidate = resolve(root, ...segments)
+  if (candidate === root || !isSameOrDescendant(root, candidate)) {
+    throw new Error('The requested directory is outside the current Workspace')
+  }
+  const rootInfo = await stat(root)
+  if (!rootInfo.isDirectory()) throw new Error('The current Workspace path is not a directory')
+
+  let existing = candidate
+  while (true) {
+    try {
+      await lstat(existing)
+      break
+    } catch (error) {
+      if (!(error !== null && typeof error === 'object' && error.code === 'ENOENT')) throw error
+      if (existing === root) throw new Error('The current Workspace directory is unavailable')
+      existing = dirname(existing)
+    }
+  }
+
+  let canonicalExisting
+  try {
+    canonicalExisting = await realpath(existing)
+  } catch (error) {
+    throw new Error(`Cannot resolve the target directory: ${messageOf(error)}`, { cause: error })
+  }
+  if (!isSameOrDescendant(root, canonicalExisting)) {
+    throw new Error('The target directory resolves outside the current Workspace')
+  }
+  const existingInfo = await stat(canonicalExisting)
+  if (!existingInfo.isDirectory()) {
+    throw new Error('A path component of the target is not a directory')
+  }
+
+  if (existing !== candidate) await mkdir(candidate, { recursive: true })
+  const canonical = await realpath(candidate)
+  if (!isSameOrDescendant(root, canonical)) {
+    throw new Error('The target directory resolves outside the current Workspace')
+  }
+  const info = await stat(canonical)
+  if (!info.isDirectory()) throw new Error('The target path is not a directory')
+  return canonical
 }
 
 function parseLimit(value) {
@@ -606,6 +673,46 @@ export function apply(ctx, config) {
         limit,
         hasMore: total > offset + limit,
       })
+    },
+  }))
+
+  ctx.tools.register(defineTool({
+    name: 'workspace_create',
+    host: 'independent',
+    description: 'Create or register a Workspace for a directory beneath the caller\'s current registered Workspace. Missing directories are created recursively. path is relative to the current Workspace, must not be absolute or contain "..", and the resolved directory must remain inside it. The new Workspace joins the current Workspace tree. Returns the Workspace id, title, and path. Use only when the user asks to create a new Workspace.',
+    parameters: {
+      path: {
+        type: 'string',
+        required: true,
+        description: 'Workspace-relative directory path beneath the current Workspace, for example packages/foo. Must not be absolute or contain "..".',
+      },
+      title: {
+        type: 'string',
+        description: 'Display title for a newly created Workspace. Ignored when the path is already registered.',
+      },
+    },
+    output: TEXT_OUTPUT,
+    presentCall: args => ({
+      card: 'generic',
+      kind: 'other',
+      title: 'Create Workspace',
+      rawInput: args.path,
+    }),
+    async execute(args, exec) {
+      const { cwd } = requireCaller(exec, 'workspace_create')
+      const scope = await resolveScope(ctx, cwd, currentMode())
+      if (scope.current === undefined) {
+        throw new Error('workspace_create requires the calling session to be in a registered Workspace')
+      }
+      const title = requireText(args.title, 'title')
+      const segments = childPathSegments(args.path)
+      const canonicalPath = await ensureChildDirectory(scope.current.path, segments)
+      const existing = ctx.workspaceRegistry.list().find(workspace => workspace.path === canonicalPath)
+      if (existing !== undefined) {
+        return `Workspace "${existing.title}" (${existing.id}) already exists at ${existing.path}; title left unchanged.`
+      }
+      const workspace = await ctx.workspaceRegistry.create(canonicalPath, title)
+      return `Created child Workspace "${workspace.title}" (${workspace.id}) at ${workspace.path} under "${scope.current.title}" (${scope.current.id}).`
     },
   }))
 

@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-session-manager",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Configurable-scope session listing, creation, prompting, and management tools.",
+  "description": "Configurable-scope session tools plus child-Workspace creation.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
